@@ -25,7 +25,17 @@ Or from a shell:
 claude plugin install apb --marketplace garciar8-port/agentic-poc-buildouts
 ```
 
-On install you'll be asked for one setting, **Project docs folder**: the absolute path where each project gets its docs subfolder (for example your Obsidian vault's projects folder). That's the only machine-specific value.
+The plugin has one required setting, **Project docs folder**: the absolute path where each project gets its docs subfolder (for example your Obsidian vault's projects folder). It's the only machine-specific value. Set it right after installing:
+
+```
+/plugin configure apb@agentic-poc-buildouts
+```
+
+or in one step from a shell:
+
+```bash
+claude plugin install apb@agentic-poc-buildouts --config projects_dir="/absolute/path/to/your/projects"
+```
 
 The plugin also declares the Linear MCP server (`https://mcp.linear.app/mcp`); the first Linear call will prompt you to sign in. Update later with `claude plugin update apb@agentic-poc-buildouts`.
 

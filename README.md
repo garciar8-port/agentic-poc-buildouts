@@ -1,6 +1,6 @@
 # Agentic Proof-of-Concept Buildouts
 
-A skill-driven development workflow for [Claude Code](https://code.claude.com). Eight slash commands put hard edges on the **seams** of an agent-built project (starting it, starting an issue, shipping, closing out, auditing) while leaving the coding in between as plain prompting.
+A skill-driven development workflow for agentic builds. Eight slash commands put hard edges on the **seams** of an agent-built project (starting it, starting an issue, shipping, closing out, auditing) while leaving the coding in between as plain prompting.
 
 The skills wire three systems together:
 

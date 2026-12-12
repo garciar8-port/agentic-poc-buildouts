@@ -1,30 +1,30 @@
 ---
 name: audit
 description: "Post-ship decision audit. Reads decisions.md, selects 8-10 decisions, quizzes you on trade-offs, and identifies study targets. Use after shipping a project."
-user-invocable: true
-disable-model-invocation: true
-argument-hint: "[project-name]"
-allowed-tools: Read Write
 ---
 
 # Audit
 
 Structured review of architectural and implementation decisions after a project ships. Turns "shipped a project" into "own a project."
 
+Run only on explicit request or as an explicit step of another requested skill. Read inputs from the request or invocation arguments. Treat angle brackets as placeholders.
+
+Use the absolute docs parent supplied by the user, then the configured docs parent, then the APB_PROJECTS_DIR environment variable. If none is available, ask for the absolute path. Use it as `<docs-root>`. Keep project names to one directory component and reject traversal outside this folder.
+
 ## Inputs
 
-- `$0` — project name, matching the project docs folder name (e.g., `MyProject`). Required.
+- `<project>` — project name, matching the project docs folder name (e.g., `MyProject`). Required.
 
 ## Step 1 — Load the decision log
 
 Read the file at:
 ```
-${user_config.projects_dir}/$0/decisions.md
+<docs-root>/<project>/decisions.md
 ```
 
 If the file doesn't exist, stop and tell the user:
 ```
-No decisions.md found for "$0". Check the project name or path.
+No decisions.md found for "<project>". Check the project name or path.
 ```
 
 Parse all ADR entries. Each entry starts with `## [Decision title] — YYYY-MM-DD` and has four fields: Context, Decision, Alternatives, Consequences.
@@ -33,7 +33,7 @@ Count the total number of entries.
 
 ## Step 2 — Select decisions to audit
 
-If there are 8 or fewer entries, audit all of them.
+If there are no entries, explain that a decision log is needed and stop. If there are 10 or fewer entries, audit all of them.
 
 If there are more than 10, select 8-10 using these priorities:
 1. Decisions that mention architectural choices (database, framework, deployment, API design)
@@ -65,13 +65,13 @@ After classifying, briefly acknowledge and move to the next decision. Do not lin
 
 After all decisions are reviewed, write a summary file at:
 ```
-${user_config.projects_dir}/$0/audit-YYYY-MM-DD.md
+<docs-root>/<project>audit-YYYY-MM-DD.md
 ```
 
 Format:
 
 ```markdown
-# $0 — Audit Summary (YYYY-MM-DD)
+# <project> — Audit Summary (YYYY-MM-DD)
 
 ## Results
 
@@ -94,7 +94,7 @@ Y / X reviewed = XX%
 ## Step 5 — Print closing summary
 
 ```
-Audit complete for $0.
+Audit complete for <project>.
 
 Solid: Y | Shaky: Z | Study targets: W
 Confidence: XX%
@@ -111,4 +111,3 @@ Focus your next learning block on the study targets — those are where your und
 - The audit summary should be scannable in under 5 minutes. It's a punch list, not a report.
 - The study target notes should be specific enough to act on — "study databases" is useless; "compare connection pooling strategies for serverless deployments" is actionable.
 - Use today's date for the audit file name and header.
-- **Docs root comes from plugin config.** `${user_config.projects_dir}` is the `projects_dir` setting of the `apb` plugin (or the path baked in by `install.sh`). If it resolves to an empty string or an unexpanded placeholder, ask the user for the absolute path to their per-project docs folder before writing anything, and use that for this run.

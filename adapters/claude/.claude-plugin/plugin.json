@@ -1,8 +1,8 @@
 {
   "name": "apb",
   "displayName": "Agentic Proof-of-Concept Buildouts",
-  "version": "1.0.0",
-  "description": "Eight slash-command skills that put hard edges on the seams of an agent-built proof of concept: /kickoff, /start, /draft, /sync, /ship, /open-pr, /close, /audit. Docs for thinking, Linear for planning, GitHub for execution.",
+  "version": "1.1.0",
+  "description": "Eight portable skills for planning, shipping and reviewing proofs of concept with GitHub, Linear and Markdown.",
   "author": {
     "name": "Rodrigo Garcia",
     "url": "https://github.com/garciar8-port"

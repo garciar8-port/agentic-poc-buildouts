@@ -1,110 +1,30 @@
 ---
 name: ship
-description: "Orchestrated execution exit: verify, simplify, push, open PR, sync Linear to In Review. Use when work is ready for review."
-user-invocable: true
-disable-model-invocation: true
-argument-hint: "[linear-issue-id]"
-allowed-tools: Bash(git *) Bash(gh *) Read Edit Write
+description: "Review and verify a committed change, push the branch, open a GitHub PR and sync Linear. Use when the user explicitly requests shipping for review."
 ---
 
 # Ship
 
-The execution exit gate. Turns "I think I'm done" into a deterministic checklist: verify → simplify → push → open PR → sync Linear. Each sub-step is an independently usable skill — this one orchestrates them in order.
+Run only on explicit request. Read the optional Linear issue ID from the request or invocation arguments. Otherwise infer it from the branch (for example, `cre-42-add-retries` maps to `CRE-42`). Ask if unclear.
 
-## Inputs
+## 1. Check prerequisites
 
-- `$0` — Linear issue ID. Optional. If omitted, parse from current branch name.
+- Confirm a feature branch, GitHub CLI access and an authorized Linear integration (native or MCP).
+- Locate the [open-pr](../open-pr/SKILL.md) and [sync](../sync/SKILL.md) instructions beside this skill. Read them directly if the harness cannot invoke skills by name. Stop before pushing if either is unavailable.
+- Inspect `git status --short`. If there are changes, show them and ask which files to commit and what message to use. Stage only approved files. Keep session notes local unless explicitly requested. Stop if unresolved changes remain.
 
-## Step 1 — Resolve issue ID
+## 2. Review the change
 
-1. If `$0` is provided, use it.
-2. Otherwise, get current branch: `git rev-parse --abbrev-ref HEAD`, parse issue ID from branch name.
-3. If no issue ID can be determined, stop:
-   ```
-   Could not determine Linear issue ID. Provide it as an argument: /ship CRE-42
-   ```
+Review `git diff main...HEAD` for defects, unnecessary complexity, duplication and missed reuse. Use a review tool if available or inspect the diff directly. Present concrete findings and ask whether to fix or defer them. Require explicit acknowledgement before deferring. If fixes are made, return to step 1.
 
-## Step 2 — Verify the change works
+## 3. Verify the final commit
 
-Check whether a `/verify` skill is available on this harness.
+Record `git rev-parse HEAD`. Run the project's verification workflow or discover its test, lint, typecheck and build commands from repository instructions and manifests. If no checks exist, agree on a manual check with the user and perform it.
 
-- **If it is**, invoke it via the Skill tool.
-- **If it isn't**, verify directly: detect the project's own checks and run them — test, lint, typecheck, and build scripts from `package.json`, `Makefile`, `pyproject.toml` / `pytest`, `go test ./...`, `cargo test`, or whatever the repo uses. If the repo has no automated checks, ask the user what counts as verification for this change and run that.
+If a check fails or cannot run, report the blocker and stop before pushing, creating a PR or updating Linear. Recheck HEAD and `git status --porcelain` immediately before pushing. If the commit or working tree changed, restart at step 1.
 
-- If verification reports failures, **stop** and print what's broken. Do not proceed to push or PR. Tell the user:
-  ```
-  Verification failed. Fix the failing checks before shipping. Re-run /ship when ready.
-  ```
-- If verification passes, continue.
+## 4. Publish and sync
 
-## Step 3 — Quality review
-
-Invoke the `/simplify` skill via the Skill tool.
-
-- If it surfaces concrete issues (dead code, redundant abstractions, missed reuse), present them and ask the user:
-  ```
-  /simplify surfaced these issues:
-  
-  1. <issue>
-  2. <issue>
-  
-  Address now (recommended), or ship as-is and address in follow-up? (fix/ship)
-  ```
-- If the user says "fix", stop so they can address. If "ship", continue with a note that simplify findings were acknowledged but deferred.
-
-## Step 4 — Confirm clean working tree
-
-Run `git status --porcelain`.
-
-- If there are uncommitted changes, prompt the user:
-  ```
-  You have uncommitted changes:
-  
-  <list>
-  
-  Commit them before shipping? (yes/no/abort)
-  ```
-- If yes: ask for a commit message, run `git add -A && git commit -m "<msg>"`.
-- If no: warn that uncommitted changes won't be in the PR, ask "Continue anyway?"
-- If abort: stop.
-
-## Step 5 — Push branch
-
-Run `git push -u origin HEAD` (handles both first push and subsequent pushes — `-u` is idempotent).
-
-## Step 6 — Open or update PR
-
-Invoke the `/open-pr $0` skill via the Skill tool. It will:
-- Detect an existing PR and skip creation if one is already open (returns existing URL)
-- Create a new PR if none exists, linked to the Linear issue
-
-If `/open-pr` aborts (e.g., a closed PR exists for this branch), stop and surface the error.
-
-## Step 7 — Sync Linear
-
-Invoke the `/sync $0` skill via the Skill tool. It will:
-- Detect the open PR
-- Move the Linear issue status to "In Review"
-- Add a comment with the PR URL (skipped if already present)
-
-## Step 8 — Print summary
-
-```
-Shipped <LIN-ID>:
-  Verified:    pass
-  Simplified:  <pass | issues acknowledged>
-  Branch:      <branch-name> (pushed)
-  PR:          <URL>
-  Linear:      In Progress → In Review
-
-Next: run /close <LIN-ID> after the PR merges.
-```
-
-## Rules
-
-- **Verification failures are blocking.** Do not push, open PR, or sync Linear if `/verify` fails. This is the whole point of the gate.
-- **Simplify findings are advisory but must be acknowledged.** Do not silently proceed past surfaced issues — present them and require an explicit "ship as-is" from the user.
-- **Idempotent.** Re-running `/ship` after a PR already exists should be safe: `/open-pr` skips duplicate creation, `/sync` skips duplicate comments. The summary still prints correctly.
-- **No silent commits.** Always ask before running `git commit` on the user's behalf, and always show what's being committed.
-- Each sub-skill (`/verify`, `/simplify`, `/open-pr`, `/sync`) remains independently invokable. This skill just orchestrates them.
-- Do NOT capture decisions or close the Linear issue. That is `/close`'s job, after the PR merges.
+1. Follow the **open-pr** skill with the resolved issue ID. It handles the push and creates or finds the PR. Stop on errors or a closed or merged PR.
+2. Follow the **sync** skill with the same ID to reflect the PR in Linear. If syncing fails, report the PR URL and the remaining work. Retry sync without creating another PR.
+3. Report the verified commit, checks, deferred findings, PR URL and observed Linear status. Recommend **close** after merge. Leave the decision log and issue closure to that step.

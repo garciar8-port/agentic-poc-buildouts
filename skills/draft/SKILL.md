@@ -1,29 +1,30 @@
 ---
 name: draft
-description: "Draft Linear outcome note and ADR entry from session scratchpad and git activity. Bridges Stage 3 to Stage 4. Use mid-session or before /close."
-user-invocable: true
-disable-model-invocation: true
-argument-hint: "[linear-issue-id]"
-allowed-tools: Read Edit Write Bash(git *) Bash(gh *)
+description: "Draft Linear outcome note and ADR entry from session scratchpad and git activity. Bridges Stage 3 to Stage 4. Use mid-session or before close."
 ---
 
 # Draft
 
 Read the session scratchpad and git activity, then draft both the Linear outcome note and the ADR entry. This is the lighter bridge between Stage 3 (Execution) and Stage 4 (Capture) — use it mid-session to draft artifacts without closing the issue.
 
+Run only on explicit request or as an explicit step of another requested skill. Read inputs from the request or invocation arguments. Treat angle brackets as placeholders.
+Use the authorized Linear connection (native integration or MCP). If unavailable, stop before making changes and explain what access is missing.
+
+Use the absolute docs parent supplied by the user, then the configured docs parent, then the APB_PROJECTS_DIR environment variable. If none is available, ask for the absolute path. Use it as `<docs-root>`. Keep project names to one directory component and reject traversal outside this folder.
+
 ## Inputs
 
-- `$0` — Linear issue ID (e.g., `CRE-42`). Optional. If omitted, parse from the current branch name.
+- `<issue-id>` — Linear issue ID (e.g., `CRE-42`). Optional. If omitted, parse from the current branch name.
 
 ## Step 1 — Gather raw material
 
-Run in parallel:
+Gather the following information:
 
 1. **Scratchpad:** Read `.scratchpad.md` from the project root. If it doesn't exist, note that context will be limited to git activity only.
 2. **Git log:** `git log main..HEAD --oneline` — commits on this branch
 3. **Diff stat:** `git diff main..HEAD --stat` — scope of changes
 4. **PR description:** `gh pr view --json body,title 2>/dev/null` — if a PR exists
-5. **Linear issue:** Use MCP to fetch the issue title and description for context
+5. **Linear issue:** Use the Linear integration to fetch the issue title and description for context
 
 If no scratchpad exists, warn:
 ```
@@ -34,7 +35,7 @@ No .scratchpad.md found. Drafts will be based on git activity only — your "wha
 
 Look for a project folder in the project docs folder that matches the current repo name:
 ```
-${user_config.projects_dir}/
+<docs-root>/
 ```
 
 If no match is found, ask the user which project this belongs to.
@@ -96,12 +97,12 @@ Wait for the user to approve, edit, or reject each artifact. Do NOT write anythi
 After user approval:
 
 1. **ADR entry:** Append to the project's `decisions.md` in the project docs folder. Add a blank line before the new entry.
-2. **Linear outcome note:** Add as a comment on the Linear issue via MCP.
+2. **Linear outcome note:** Add as a comment on the Linear issue via the Linear integration.
 
 ## Step 6 — Optional follow-ups
 
 Ask:
-- "Mark the issue as Done?" — If yes, update Linear status. If no, leave it.
+- Leave the issue status unchanged. Use `close` after merge to mark it Done.
 - "Delete .scratchpad.md?" — If yes, note that it's been captured and the user can delete it. Do not delete it yourself without explicit confirmation.
 
 ## Rules
@@ -109,6 +110,5 @@ Ask:
 - **Drafts are drafts.** Always present them for review. Never write to the project docs folder or Linear without user approval.
 - **Synthesize, don't transcribe.** The ADR should capture reasoning, not a list of commits. "Added 3 files" is a commit message. "Chose a multi-file module structure over a single file to separate concerns between API client, retry logic, and response parsing" is a decision entry.
 - If the scratchpad has no content in the "What I tried" or "What didn't" sections, the Alternatives field will be thin. Note this to the user — it's a signal to use the scratchpad more actively next session.
-- If `/close` is run after this skill and an ADR entry was already written today, `/close` should detect it and skip the ADR step. This skill writes the entry; `/close` should not duplicate it.
-- This skill does NOT surface the next issue or print reminders about pushing — that's `/close`'s job. Keep this skill focused on drafting the two artifacts.
-- **Docs root comes from plugin config.** `${user_config.projects_dir}` is the `projects_dir` setting of the `apb` plugin (or the path baked in by `install.sh`). If it resolves to an empty string or an unexpanded placeholder, ask the user for the absolute path to their per-project docs folder before writing anything, and use that for this run.
+- If `close` is run after this skill and an ADR entry was already written today, `close` should detect it and skip the ADR step. This skill writes the entry; `close` should not duplicate it.
+- This skill does NOT surface the next issue or print reminders about pushing — that's `close`'s job. Keep this skill focused on drafting the two artifacts.

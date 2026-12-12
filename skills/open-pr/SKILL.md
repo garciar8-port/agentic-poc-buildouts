@@ -1,28 +1,27 @@
 ---
 name: open-pr
 description: "Create a GitHub PR for the current branch, with a body that links the Linear issue and summarizes commits. Use when work is ready for review."
-user-invocable: true
-disable-model-invocation: true
-argument-hint: "[linear-issue-id]"
-allowed-tools: Bash(git *) Bash(gh *) Read
 ---
 
 # Open PR
 
-Create a GitHub PR linked to the corresponding Linear issue, with a body summarizing the work. Single-purpose: does not run verification, does not touch Linear status. Use `/ship` if you want the full orchestrated exit.
+Create a GitHub PR linked to the corresponding Linear issue, with a body summarizing the work. Single-purpose: does not run verification, does not touch Linear status. Use `ship` if you want the full orchestrated exit.
+
+Run only on explicit request or as an explicit step of another requested skill. Read inputs from the request or invocation arguments. Treat angle brackets as placeholders.
+Use the authorized Linear connection (native integration or MCP). If unavailable, stop before making changes and explain what access is missing.
 
 ## Inputs
 
-- `$0` — Linear issue ID (e.g., `CRE-42`). Optional. If omitted, parse from current branch name (format `<id>-<slug>`).
+- `<issue-id>` — Linear issue ID (e.g., `CRE-42`). Optional. If omitted, parse from current branch name (format `<id>-<slug>`).
 
 ## Step 1 — Resolve issue ID
 
-1. If `$0` is provided, use it.
+1. If `<issue-id>` is provided, use it.
 2. Otherwise, get current branch: `git rev-parse --abbrev-ref HEAD`.
 3. Parse the issue ID from the branch name. Expected format: `<issue-id>-<slug>`.
 4. If no issue ID can be determined, stop and print:
    ```
-   Could not determine Linear issue ID. Provide it as an argument: /open-pr CRE-42
+   Could not determine Linear issue ID. Provide it as an argument: open-pr CRE-42
    ```
 
 ## Step 2 — Ensure branch is pushed
@@ -46,7 +45,7 @@ Run `gh pr view --json url,state,title 2>/dev/null`.
 
 ## Step 4 — Fetch Linear issue context
 
-Use Linear MCP tools to get the issue by ID. Extract:
+Use the connected Linear integration to get the issue by ID. Extract:
 - Title
 - Description
 - Acceptance criteria (if present)
@@ -54,7 +53,7 @@ Use Linear MCP tools to get the issue by ID. Extract:
 
 ## Step 5 — Gather commit context
 
-Run in parallel:
+Gather the following information:
 - `git log main..HEAD --oneline` — commit list
 - `git diff main..HEAD --stat` — change scope
 
@@ -80,8 +79,6 @@ Run in parallel:
 ## Test Plan
 
 - [ ] <inferred from diff scope, or left as a stub for the user to fill>
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
 
 If the Linear issue has no explicit acceptance criteria, write `- [ ] Acceptance criteria not defined in Linear — add before merge` so it surfaces in review.
@@ -104,13 +101,13 @@ PR opened: <URL>
 Title: <title>
 Linear: <LIN-ID> ([<title>](<linear-url>))
 
-Next: /sync <LIN-ID> to move Linear to "In Review" (or /ship to combine).
+Next: sync <LIN-ID> to move Linear to "In Review" (or ship to combine).
 ```
 
 ## Rules
 
 - The PR body **must** include the Linear issue URL — Linear auto-detects and back-links from the PR.
 - Do not push code beyond ensuring the branch is on remote — assume work is committed and ready.
-- Do not modify Linear status. That is `/sync`'s job.
+- Do not modify Linear status. That is `sync`'s job.
 - If a PR already exists, do not create a duplicate. Just print the existing URL.
 - The Test Plan is a stub by default — better to leave empty than fill with wrong assumptions.

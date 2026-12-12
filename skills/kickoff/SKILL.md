@@ -1,33 +1,34 @@
 ---
 name: kickoff
 description: "Scaffold a new project across docs, Linear, and GitHub per the development workflow. Use when starting a new project from scratch."
-user-invocable: true
-disable-model-invocation: true
-argument-hint: "[project-name] [one-line-description]"
-allowed-tools: Write Read Bash(gh *) Bash(git *) Bash(ls *)
 ---
 
 # Kickoff
 
 Scaffold a new project across all three systems in the development workflow: docs (thinking), Linear (planning), and GitHub (execution).
 
+Run only on explicit request or as an explicit step of another requested skill. Read inputs from the request or invocation arguments. Treat angle brackets as placeholders.
+Use the authorized Linear connection (native integration or MCP). If unavailable, stop before making changes and explain what access is missing.
+
+Use the absolute docs parent supplied by the user, then the configured docs parent, then the APB_PROJECTS_DIR environment variable. If none is available, ask for the absolute path. Use it as `<docs-root>`. Keep project names to one directory component and reject traversal outside this folder.
+
 ## Inputs
 
-- `$0` — project name (e.g., `ClinGuide`, `DeviceDashboard`). Used as folder name and repo name.
-- `$1` — one-line description of the project. If not provided, ask the user.
+- `<project>` — project name (e.g., `ClinGuide`, `DeviceDashboard`). Used as folder name and repo name.
+- `<description>` — one-line description of the project. If not provided, ask the user.
 
 ## Step 1 — Create project docs folder and files
 
 Create the folder at:
 ```
-${user_config.projects_dir}/$0/
+<docs-root>/<project>/
 ```
 
 Create the following files. **Every file should have headers only with no pre-filled content** — the user fills these in during Stage 1 thinking. Do not generate placeholder content, sample text, or examples inside the sections.
 
-### File 1: `$0 - Project Brief.md`
+### File 1: `<project> - Project Brief.md`
 ```markdown
-# $0 — Project Brief
+# <project> — Project Brief
 
 ## Problem Statement
 
@@ -42,9 +43,9 @@ Create the following files. **Every file should have headers only with no pre-fi
 
 ```
 
-### File 2: `$0 - Architecture.md`
+### File 2: `<project> - Architecture.md`
 ```markdown
-# $0 — Architecture
+# <project> — Architecture
 
 ## System Overview
 
@@ -62,9 +63,9 @@ Create the following files. **Every file should have headers only with no pre-fi
 
 ```
 
-### File 3: `$0 - Open Questions.md`
+### File 3: `<project> - Open Questions.md`
 ```markdown
-# $0 — Open Questions
+# <project> — Open Questions
 
 > Running list of unknowns. Add questions as they come up. Move to decisions.md when resolved.
 
@@ -73,9 +74,9 @@ Create the following files. **Every file should have headers only with no pre-fi
 
 ```
 
-### File 4: `$0 - Development Roadmap.md`
+### File 4: `<project> - Development Roadmap.md`
 ```markdown
-# $0 — Development Roadmap
+# <project> — Development Roadmap
 
 ## Milestones
 
@@ -96,7 +97,7 @@ Create the following files. **Every file should have headers only with no pre-fi
 
 ### File 5: `decisions.md`
 ```markdown
-# $0 — Decision Log
+# <project> — Decision Log
 
 > One entry per session, per non-trivial decision. Use the template below.
 
@@ -115,27 +116,27 @@ Consequences: what this costs or enables
 
 ## Step 2 — Initialize GitHub repo
 
-Check if a repo already exists for this project:
+Bind the supplied project name and description as shell variables `project` and `description` using safe quoting. Check for an existing repo. Stop on authentication or network errors.
 ```
-gh repo view $0 2>/dev/null
+gh repo view "$project"
 ```
 
 - If it exists, print "GitHub repo already exists" and skip creation.
 - If it does not exist, create it:
 ```
-gh repo create $0 --private --description "$1" --clone
+gh repo create "$project" --private --description "$description" --clone
 ```
 
 If creating a new repo, initialize it with a README stub, `.gitignore` (Python or Node depending on project context — ask if unclear), and no license.
 
 ## Step 3 — Create Linear project
 
-Use Linear MCP tools to:
+Use the connected Linear integration to:
 
 1. **Get the user's teams** — list teams and use the first one (or ask if multiple exist)
 2. **Create a project** with:
-   - Name: `$0`
-   - Description: `$1`
+   - Name: `<project>`
+   - Description: `<description>`
 3. **Create a first cycle** (if the team uses cycles)
 4. **Create one placeholder issue** in the project:
    - Title: "Define Phase 1 acceptance criteria"
@@ -147,7 +148,7 @@ Use Linear MCP tools to:
 Print a checklist showing what was created and what the user still needs to do manually:
 
 ```
-Project "$0" scaffolded:
+Project "<project>" scaffolded:
 
   [x] Docs: Project Brief (empty — fill in during Stage 1)
   [x] Docs: Architecture sketch (empty — fill in during Stage 1)
@@ -165,29 +166,12 @@ Project "$0" scaffolded:
   [ ] Block audit weekend on calendar (~3 weeks out)
 ```
 
-## Step 5 — Print the workflow skill map
+Show the following skills using the current harness’s invocation syntax, or describe each by name if it has no command menu.
 
-After the scaffold summary, print this reference so the user knows which skill to reach for at each step. Print it verbatim (it is guidance, not generated content).
-
-```
-Which skill, when — the seams between stages, not the work inside them.
-(The coding itself is just prompting Claude. Skills fire when you cross a boundary.)
-
-  STEP                         WHAT YOU'RE DOING                              USE
-  ──────────────────────────────────────────────────────────────────────────────────
-  Start a project              scaffold repo / Linear / docs                  /kickoff   (just ran)
-  Begin an issue               pull Linear issue, branch, mark In Progress    /start <id>
-  Write code / iterate         prompt the agent, make changes                 just Claude — no skill
-  Commit as you go             save logical chunks                            just git  (optional: /sync)
-  Mid-session checkpoint       pre-draft the decision entry + outcome note    /draft
-  "I'm done"                   verify, simplify, push, PR, Linear In Review   /ship
-  End the session              write decision log, close the issue            /close
-  After it ships               drill yourself on the decisions                /audit
-
-Minimal habit: the two boundaries worth never skipping are the EXIT — type /ship
-instead of pushing by hand, then /close to capture decisions.md.
-Everything in between, keep prompting Claude as normal.
-```
+- Begin a Linear issue with `start <issue-id>`, then code and commit as usual.
+- Optionally use `draft` to capture a decision or `sync` to update Linear.
+- Run `ship` for verification, review, push, PR creation and Linear sync. Use `open-pr` for PR creation alone.
+- After merge, run `close` to record the outcome. Use `audit <project>` to revisit decisions later.
 
 ## Rules
 
@@ -195,4 +179,3 @@ Everything in between, keep prompting Claude as normal.
 - Do NOT create Linear issues beyond the single placeholder. Issue creation is Stage 2 planning work — the user does that deliberately.
 - If any step fails, continue with the others and report what failed at the end.
 - If the project docs folder already exists, warn the user and ask before overwriting.
-- **Docs root comes from plugin config.** `${user_config.projects_dir}` is the `projects_dir` setting of the `apb` plugin (or the path baked in by `install.sh`). If it resolves to an empty string or an unexpanded placeholder, ask the user for the absolute path to their per-project docs folder before writing anything, and use that for this run.

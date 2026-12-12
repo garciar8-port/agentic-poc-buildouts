@@ -1,27 +1,26 @@
 ---
 name: start
 description: "Pull a Linear issue, create a branch, set up session scratchpad, and mark issue In Progress. Use at the start of a work session."
-user-invocable: true
-disable-model-invocation: true
-argument-hint: "[linear-issue-id]"
-allowed-tools: Write Read Bash(git *) Bash(gh *)
 ---
 
 # Start
 
 Pull a Linear issue into a focused execution session. Creates a branch, sets up a scratchpad, and marks the issue In Progress.
 
+Run only on explicit request or as an explicit step of another requested skill. Read inputs from the request or invocation arguments. Treat angle brackets as placeholders.
+Use the authorized Linear connection (native integration or MCP). If unavailable, stop before making changes and explain what access is missing.
+
 ## Inputs
 
-- `$0` — Linear issue ID (e.g., `CRE-42`). Optional.
+- `<issue-id>` — Linear issue ID (e.g., `CRE-42`). Optional.
 
 If not provided, run the issue picker in Step 1 before proceeding.
 
 ## Step 1 — Pick an issue (if no ID provided)
 
-If `$0` is empty or not provided:
+If `<issue-id>` is empty or not provided:
 
-1. Use Linear MCP tools to **list the user's teams**, then **list projects** for the team.
+1. Use the connected Linear integration to **list the user's teams**, then **list projects** for the team.
 2. If there are multiple projects, ask the user which project to pull from.
 3. **List open issues** in that project — filter to statuses that are not "Done" or "Canceled". Sort by priority (Urgent > High > Medium > Low > None), then by creation date.
 4. Present the list:
@@ -55,7 +54,7 @@ Do NOT silently stash, discard, or proceed with a dirty tree.
 
 ## Step 3 — Fetch the Linear issue
 
-Use Linear MCP tools to get the issue by ID (`$0`). Extract:
+Use the connected Linear integration to get the issue by ID (`<issue-id>`). Extract:
 
 - Title
 - Description
@@ -93,7 +92,7 @@ git checkout -b <branch-name>
 Write `.scratchpad.md` in the project root:
 
 ```markdown
-# Session: $0 — [Issue Title]
+# Session: <issue-id> — [Issue Title]
 
 ## Acceptance Criteria
 [Copied from the Linear issue. If none exist, write "None specified — define before marking done."]
@@ -113,12 +112,12 @@ Write `.scratchpad.md` in the project root:
 
 ## Step 6 — Mark issue In Progress
 
-Use Linear MCP tools to update the issue status to "In Progress".
+Use the connected Linear integration to update the issue status to "In Progress".
 
 ## Step 7 — Print session summary
 
 ```
-Ready to work on $0: "[Issue Title]"
+Ready to work on <issue-id>: "[Issue Title]"
 Branch: <branch-name>
 Priority: [priority]
 
@@ -129,7 +128,7 @@ Acceptance criteria:
 
 Scratchpad created at .scratchpad.md
 
-One issue at a time. Run /ship $0 when ready for review, then /close $0 after merge.
+One issue at a time. Run ship <issue-id> when ready for review, then close <issue-id> after merge.
 ```
 
 ## Rules
@@ -137,5 +136,5 @@ One issue at a time. Run /ship $0 when ready for review, then /close $0 after me
 - Never proceed with uncommitted changes. This is a hard stop.
 - The branch must be created from an up-to-date main.
 - The scratchpad is a working document — keep the template minimal. Do not add extra sections or guidance text beyond what's specified.
-- The acceptance criteria in the summary are the definition of done. This is what the user checks against before running /close.
+- The acceptance criteria in the summary are the definition of done. This is what the user checks against before running close.
 - If the issue is already marked "In Progress" or "Done" in Linear, warn the user but don't block. They may be resuming work.

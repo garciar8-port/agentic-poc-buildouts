@@ -1,0 +1,21 @@
+{
+  "name": "agentic-poc-buildouts",
+  "owner": {
+    "name": "Rodrigo Garcia",
+    "url": "https://github.com/garciar8-port"
+  },
+  "metadata": {
+    "description": "Agentic Proof-of-Concept Buildouts: a skill-driven development workflow for Claude Code that wires docs, Linear, and GitHub together.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "apb",
+      "source": "./",
+      "description": "Eight slash-command skills for agent-built proofs of concept: kickoff, start, draft, sync, ship, open-pr, close, audit.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": ["workflow", "linear", "github", "adr", "proof-of-concept"]
+    }
+  ]
+}
